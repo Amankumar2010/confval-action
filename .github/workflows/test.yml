@@ -1,0 +1,46 @@
+name: Self-test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  passes-on-valid-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write a valid sample config
+        run: |
+          mkdir -p tmp
+          cat > tmp/valid.yaml <<'EOF'
+          service:
+            name: web-api
+            port: 8080
+            environment: production
+          EOF
+      - uses: ./
+        with:
+          files: tmp/valid.yaml
+
+  fails-on-invalid-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write an invalid sample config
+        run: |
+          mkdir -p tmp
+          cat > tmp/invalid.json <<'EOF'
+          {"service":{"name":"Web_API","port":99999,"environment":"prod"}}
+          EOF
+      - id: run
+        continue-on-error: true
+        uses: ./
+        with:
+          files: tmp/invalid.json
+      - name: Assert the action failed as expected
+        run: |
+          if [ "${{ steps.run.outcome }}" != "failure" ]; then
+            echo "Expected the action to fail on an invalid config, got: ${{ steps.run.outcome }}"
+            exit 1
+          fi
+          echo "Action correctly failed on invalid config."

@@ -1,0 +1,51 @@
+name: 'confval'
+description: 'Validate YAML/JSON config files against custom Go rules before they ship to production.'
+author: 'Aman Kumar'
+branding:
+  icon: 'check-circle'
+  color: 'green'
+
+inputs:
+  files:
+    description: >
+      Space-separated list of config files (globs supported) to validate.
+      Example: "config/*.yaml deploy/*.json".
+    required: true
+  validator:
+    description: >
+      Optional Go package path inside your repo that defines your real rules
+      (e.g. "./cmd/validate-config"). When set, this is run as the validator.
+      When omitted, the bundled confval CLI runs against the files — useful
+      only if its default service.* rule set matches your schema.
+    required: false
+    default: ''
+  version:
+    description: >
+      confval version to use when no `validator` is provided. Pin a tag like
+      "v0.1.0" for reproducible runs; "latest" tracks the newest release.
+    required: false
+    default: 'v0.1.0'
+  go-version:
+    description: 'Go toolchain version to install.'
+    required: false
+    default: '1.24'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ inputs.go-version }}
+
+    - name: Run confval
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -n "${{ inputs.validator }}" ]; then
+          echo "Running custom validator: ${{ inputs.validator }}"
+          go run "${{ inputs.validator }}" ${{ inputs.files }}
+        else
+          echo "Running bundled confval CLI @ ${{ inputs.version }}"
+          go run "github.com/Amankumar2010/confval/cmd/confval@${{ inputs.version }}" ${{ inputs.files }}
+        fi
